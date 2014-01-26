@@ -2,8 +2,8 @@
 #
 # Splits NSS into nss-util and nss-softokn
 # Takes as command line input the version of nss
-# and assumes that a file nss-${nss_version}-stripped.tar.bz2
-# exits in the current directory
+# and assumes that a file nss-${nss_version}.tar.gz
+# exists in the current directory
 
 set -e
 
@@ -16,9 +16,9 @@ fi
 export name=nss
 export version=$1
 
-echo "Extracting ${name}-${version}.tar.bz2"
+echo "Extracting ${name}-${version}.tar.gz"
 
-tar -xjf ${name}-${version}.tar.bz2
+tar -xzf ${name}-${version}.tar.gz
 
 # the directory will be named ${name}-${version}
 
@@ -81,20 +81,20 @@ cp -a ${nss_source_dir}/nss/cmd/lib ${WORK}/${softokn_dir}/nss/cmd/lib
 cp -a ${nss_source_dir}/nss/cmd/lowhashtest ${WORK}/${softokn_dir}/nss/cmd/lowhashtest
 cp -a ${nss_source_dir}/nss/cmd/shlibsign ${WORK}/${softokn_dir}/nss/cmd/shlibsign
 
-# plus common and crypto from nss/tests
+# plus common, crypto, and lowhash from nss/tests
 mkdir ${WORK}/${softokn_dir}/nss/tests
 topFilesT=`find ${nss_source_dir}/nss/tests/ -maxdepth 1 -mindepth 1 -type f`
 for f in $topFilesT; do
   cp -p $f ${WORK}/${softokn_dir}/nss/tests/
 done
-keepers="cipher common"
+keepers="cipher common lowhash"
 for t in $keepers; do
   cp -a ${nss_source_dir}/nss/tests/$t ${WORK}/${softokn_dir}/nss/tests/$t
 done
 
 pushd ${WORK}
 # the compressed tar ball for nss-softokn
-tar -cjf ../${name}-softokn-${version}.tar.bz2 ${softokn_dir}
+tar -czf ../${name}-softokn-${version}.tar.gz ${softokn_dir}
 popd
 
 # cleanup after ourselves

@@ -6,7 +6,7 @@ diff -up nss/lib/Makefile.softokenonly nss/lib/Makefile
  SOFTOKEN_SRCDIR =
  else
 +ifeq ($(NSS_BUILD_SOFTOKEN_ONLY),1)
-+UTIL_SRCDIR =util
++UTIL_SRCDIR =
 +FREEBL_SRCDIR = freebl
 +SOFTOKEN_SRCDIR = softoken
  # default is to include all

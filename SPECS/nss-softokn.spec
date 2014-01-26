@@ -1,6 +1,6 @@
-%global nspr_version 4.10
+%global nspr_version 4.10.2
 %global nss_name nss
-%global nss_util_version 3.15.2
+%global nss_util_version 3.15.4
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global saved_files_dir %{_libdir}/nss/saved
 
@@ -24,7 +24,7 @@
 
 Summary:          Network Security Services Softoken Module
 Name:             nss-softokn
-Version:          3.15.2
+Version:          3.15.4
 Release:          2%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
@@ -42,16 +42,16 @@ BuildRequires:    gawk
 BuildRequires:    psmisc
 BuildRequires:    perl
 
-Source0:          %{name}-%{version}.tar.bz2
-# The nss-softokn tar ball is a subset of nss-{version}.tar.bz2.
+Source0:          %{name}-%{version}.tar.gz
+# The nss-softokn tar ball is a subset of nss-{version}.tar.gz.
 # We use the nss-split-softokn.sh script to keep only what we need
-# via via nss-split-util.sh ${version}
+# via via nss-split-softokn.sh ${version}
 # Detailed Steps:
 # rhpkg clone nss-softokn
 # cd nss-softokn
 # Split off nss-softokn out of the full nss source tar ball:
 # sh ./nss-split-softokn.sh ${version}
-# A file named {name}-{version}.tar.bz2 should appear
+# A file named {name}-{version}.tar.gz should appear
 # which is ready for uploading to the lookaside cache.
 Source1:          nss-split-softokn.sh
 Source2:          nss-softokn.pc.in
@@ -71,6 +71,7 @@ Patch9:           nss-versus-softoken-tests.patch
 # NSSUTIL_INCLUDE_DIR, after all, contains both util and freebl headers. 
 # Once has been bootstapped the patch may be removed, but it doesn't hurt to keep it.
 Patch10:           iquote.patch
+Patch11:           nss-softokn-allow-level1.patch
 
 %description
 Network Security Services Softoken Cryptographic Module
@@ -125,6 +126,7 @@ Header and library files for doing development with Network Security Services.
 %patch9 -p0 -b .cryptotests
 # activate if needed when doing a major update with new apis
 %patch10 -p0 -b .iquote
+%patch11 -p0 -b .allow_level1
 
 
 %build
@@ -245,7 +247,7 @@ export USE_64
 # to test for the last tool built correctly
 export NSS_BUILD_SOFTOKEN_ONLY=1
 
-# let the tests know that freebl supprts ecc
+# let the tests know that freebl supports ecc
 export NSS_ENABLE_ECC=1
 
 # End -- copied from the build section
@@ -388,6 +390,28 @@ done
 %{_includedir}/nss3/shsign.h
 
 %changelog
+* Fri Jan 24 2014 Daniel Mach <dmach@redhat.com> - 3.15.4-2
+- Mass rebuild 2014-01-24
+
+* Sun Jan 19 2014 Elio Maldonado <emaldona@redhat.com> - 3.15.3-4
+- Rebase to nss-3.15.4
+- Resolves: Bug 1054457 - CVE-2013-1740
+- Update softokn splitting script to oparate on the upstream pristine source
+- Using the .gz archives directly, not repackaging as .bz2 ones
+- Avoid unneeded manual steps that could introduce errors
+- Update the iquote and build softoken only patches on account of the rebase
+
+* Sun Jan 19 2014 Elio Maldonado <emaldona@redhat.com> - 3.15.3-3
+- Fix to allow level 1 fips mode if the db has no password
+- Resolves: Bug 852023 - FIPS mode detection does not work
+
+* Fri Dec 27 2013 Daniel Mach <dmach@redhat.com> - 3.15.3-2
+- Mass rebuild 2013-12-27
+
+* Mon Nov 25 2013 Elio Maldonado <emaldona@redhat.com> - 3.15.3-1
+- Rebase to NSS_3_15_3_RTM
+- Related: Bug 1031463 - CVE-2013-5605 CVE-2013-5606 CVE-2013-1741
+
 * Tue Oct 29 2013 Elio Maldonado <emaldona@redhat.com> - 3.15.2-2
 - Resolves: rhbz#1020395 - Allow Level 1 FIPS mode if the nss db has no password
 
