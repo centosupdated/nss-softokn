@@ -25,7 +25,7 @@
 Summary:          Network Security Services Softoken Module
 Name:             nss-softokn
 Version:          3.16.2
-Release:          1%{?dist}
+Release:          2%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -72,6 +72,8 @@ Patch9:           nss-versus-softoken-tests.patch
 # Once has been bootstapped the patch may be removed, but it doesn't hurt to keep it.
 Patch10:           iquote.patch
 Patch11:           nss-softokn-allow-level1.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1064636
+Patch12: cve-2014-1568-softokn.patch
 
 %description
 Network Security Services Softoken Cryptographic Module
@@ -126,6 +128,9 @@ Header and library files for doing development with Network Security Services.
 # activate if needed when doing a major update with new apis
 %patch10 -p0 -b .iquote
 %patch11 -p0 -b .allow_level1
+pushd nss
+%patch12 -p1 -b .cve_2014-1568
+popd
 
 
 %build
@@ -389,6 +394,9 @@ done
 %{_includedir}/nss3/shsign.h
 
 %changelog
+* Tue Sep 23 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-3
+- Resolves: Bug 1145433 - CVE-2014-1568
+
 * Wed Jul 30 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-1
 - Update to nss-3.16.2
 - Resolves: Bug 1124659 - Rebase RHEL 7.1 to at least NSS-SOFTOKN 3.16.1 (FF 31)
