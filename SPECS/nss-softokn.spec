@@ -1,6 +1,6 @@
 %global nspr_version 4.10.6
 %global nss_name nss
-%global nss_util_version 3.16.2
+%global nss_util_version 3.16.2.3
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global saved_files_dir %{_libdir}/nss/saved
 
@@ -24,8 +24,8 @@
 
 Summary:          Network Security Services Softoken Module
 Name:             nss-softokn
-Version:          3.16.2
-Release:          2%{?dist}
+Version:          3.16.2.3
+Release:          1%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -61,8 +61,6 @@ Patch1:           build-nss-softoken-only.patch
 # Build only the softoken and freebl related tools
 Patch8:           softoken-minimal-test-dependencies.patch
 # Select the tests to run based on the type of build
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=902171
-Patch9:           nss-versus-softoken-tests.patch
 # This patch uses the gcc-iquote dir option documented at
 # http://gcc.gnu.org/onlinedocs/gcc/Directory-Options.html#Directory-Options
 # to place the in-tree directories at the head of the list on list of directories
@@ -72,8 +70,7 @@ Patch9:           nss-versus-softoken-tests.patch
 # Once has been bootstapped the patch may be removed, but it doesn't hurt to keep it.
 Patch10:           iquote.patch
 Patch11:           nss-softokn-allow-level1.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1064636
-Patch12: cve-2014-1568-softokn.patch
+
 
 %description
 Network Security Services Softoken Cryptographic Module
@@ -126,11 +123,8 @@ Header and library files for doing development with Network Security Services.
 %patch1 -p0 -b .softokenonly
 %patch8 -p0 -b .crypto
 # activate if needed when doing a major update with new apis
-%patch10 -p0 -b .iquote
+#%patch10 -p0 -b .iquote
 %patch11 -p0 -b .allow_level1
-pushd nss
-%patch12 -p1 -b .cve_2014-1568
-popd
 
 
 %build
@@ -238,6 +232,10 @@ chmod 755 ./dist/pkgconfig/nss-softokn-config
 
 
 %check
+if [ ${DISABLETEST:-0} -eq 1 ]; then
+  echo "testing disabled"
+  exit 0
+fi
 
 # Begin -- copied from the build section
 FREEBL_NO_DEPEND=1
@@ -268,28 +266,50 @@ if [ $SPACEISBAD -ne 0 ]; then
 fi
 
 rm -rf ./tests_results
-cd ./nss/tests/
+pushd ./nss/tests/
 # all.sh is the test suite script
 
 # only run cipher tests for nss-softokn
 %global nss_cycles "standard"
-%global nss_tests "cipher"
+%global nss_tests "cipher lowhash"
 %global nss_ssl_tests " "
 %global nss_ssl_run " "
 
 HOST=localhost DOMSUF=localdomain PORT=$MYRAND NSS_CYCLES=%{?nss_cycles} NSS_TESTS=%{?nss_tests} NSS_SSL_TESTS=%{?nss_ssl_tests} NSS_SSL_RUN=%{?nss_ssl_run} ./all.sh
 
-cd ../../../../
+popd
 
-TEST_FAILURES=`grep -c FAILED ./tests_results/security/localhost.1/output.log` || :
-# test suite is failing on arm and has for awhile let's run the test suite but make it non fatal on arm
+# Normally, the grep exit status is 0 if selected lines are found and 1 otherwise,
+# Grep exits with status greater than 1 if an error ocurred. 
+# If there are test failures we expect TEST_FAILURES > 0 and GREP_EXIT_STATUS = 0, 
+# With no test failures we expect TEST_FAILURES = 0 and GREP_EXIT_STATUS = 1, whereas 
+# GREP_EXIT_STATUS > 1 would indicate an error in grep such as failure to find the log file.
+killall $RANDSERV || :
+
+TEST_FAILURES=$(grep -c FAILED ./tests_results/security/localhost.1/output.log) || GREP_EXIT_STATUS=$?
+if [ ${GREP_EXIT_STATUS:-0} -eq 1 ]; then
+  echo "okay: test suite detected no failures"
+else
+# test suite is failing on arm and has for a while let's run the test suite but make it non fatal on arm
 %ifnarch %{arm}
-if [ $TEST_FAILURES -ne 0 ]; then
-  echo "error: test suite returned failure(s)"
-  exit 1
+  if [ ${GREP_EXIT_STATUS:-0} -eq 0 ]; then
+    # while a situation in which grep return status is 0 and it doesn't output
+    # anything shouldn't happen, set the default to something that is
+    # obviously wrong (-1)
+    echo "error: test suite had ${TEST_FAILURES:--1} test failure(s)"
+    exit 1
+  else
+    if [ ${GREP_EXIT_STATUS:-0} -eq 2 ]; then
+      echo "error: grep has not found log file"
+      exit 1
+    else
+      echo "error: grep failed with exit code: ${GREP_EXIT_STATUS}"
+      exit 1
+    fi
+  fi
+%endif
 fi
 echo "test suite completed"
-%endif
 
 %install
 
@@ -394,6 +414,9 @@ done
 %{_includedir}/nss3/shsign.h
 
 %changelog
+* Wed Nov 19 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-3
+- Resolves: Bug 1165525 - Upgrade to NSS 3.16.2.3 for Firefox 31.3
+
 * Tue Sep 23 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-3
 - Resolves: Bug 1145433 - CVE-2014-1568
 
