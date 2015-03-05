@@ -3,6 +3,11 @@
 %global nss_util_version 3.16.2.3
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global saved_files_dir %{_libdir}/nss/saved
+%global prelink_conf_dir %{_sysconfdir}/prelink.conf.d/
+%define dracutlibdir %{_prefix}/lib/dracut
+%global dracut_modules_dir %{dracutlibdir}/modules.d/05nss-softokn/
+%global dracut_conf_dir %{dracutlibdir}/dracut.conf.d
+
 
 # Produce .chk files for the final stripped binaries
 #
@@ -12,12 +17,13 @@
 # whereas we previously signed with DSA and SHA1. We must Keep this line
 # until all mock platforms have been updated.
 # After %%{__os_install_post} we would add
-# export LD_LIBRARY_PATH=$RPM_BUILD_ROOT/%%{_libdir}
+#export LD_LIBRARY_PATH=$RPM_BUILD_ROOT/%{_libdir}
 %define __spec_install_post \
     %{?__debug_package:%{__debug_install_post}} \
     %{__arch_install_post} \
     %{__os_install_post} \
     $RPM_BUILD_ROOT/%{unsupported_tools_directory}/shlibsign -i $RPM_BUILD_ROOT/%{_libdir}/libsoftokn3.so \
+    $RPM_BUILD_ROOT/%{unsupported_tools_directory}/shlibsign -i $RPM_BUILD_ROOT/%{_libdir}/libfreeblpriv3.so \
     $RPM_BUILD_ROOT/%{unsupported_tools_directory}/shlibsign -i $RPM_BUILD_ROOT/%{_libdir}/libfreebl3.so \
     $RPM_BUILD_ROOT/%{unsupported_tools_directory}/shlibsign -i $RPM_BUILD_ROOT/%{_libdir}/libnssdbm3.so \
 %{nil}
@@ -25,13 +31,13 @@
 Summary:          Network Security Services Softoken Module
 Name:             nss-softokn
 Version:          3.16.2.3
-Release:          1%{?dist}
+Release:          9%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
 Requires:         nspr >= %{nspr_version}
 Requires:         nss-util >= %{nss_util_version}
-Requires:         nss-softokn-freebl%{_isa} >= %{version}
+Requires:         nss-softokn-freebl%{_isa} >= %{version}-%{release}
 BuildRoot:        %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 BuildRequires:    nspr-devel >= %{nspr_version}
 BuildRequires:    nss-util-devel >= %{nss_util_version}
@@ -56,6 +62,9 @@ Source0:          %{name}-%{version}.tar.gz
 Source1:          nss-split-softokn.sh
 Source2:          nss-softokn.pc.in
 Source3:          nss-softokn-config.in
+Source4:	  nss-softokn-prelink.conf
+Source5:	  nss-softokn-dracut-module-setup.sh
+Source6:	  nss-softokn-dracut.conf
 
 Patch1:           build-nss-softoken-only.patch
 # Build only the softoken and freebl related tools
@@ -70,6 +79,27 @@ Patch8:           softoken-minimal-test-dependencies.patch
 # Once has been bootstapped the patch may be removed, but it doesn't hurt to keep it.
 Patch10:           iquote.patch
 Patch11:           nss-softokn-allow-level1.patch
+Patch12:           additional-covscan-fixes.patch
+
+
+# FIPS update
+Patch80:	nss-softokn-3.16-fips-post.patch
+Patch81:	nss-softokn-3.16-fips.patch
+Patch82:	nss-softokn-3.16-fips-rem-old-test.patch
+Patch83:	nss-softokn-3.16-lowhash-test.patch
+Patch90:	nss-softokn-3.16-addG.patch
+Patch94:	nss-softokn-3.16-rsa-fips-186.patch
+Patch95:	nss-softokn-3.16-ppc-no-init_support.patch
+Patch97:	nss-softokn-3.16-add_encrypt_derive.patch
+Patch98:	nss-softokn-3.16.allow_level1_init.patch
+Patch99:	nss-softokn-3.16-fips_user_slots.patch
+Patch100:	nss-softokn-3.16-block-sigchld.patch
+Patch200:	nss-softokn-3.16-fipstest.patch
+Patch201:	nss-softokn-3.16-fipstest-186-4.patch
+Patch202:	nss-softokn-fix-error-handling.patch
+Patch203:	nss-softokn-3.16-freebl_dyload.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1113632
+Patch204:	limit-create-fipscheck.patch        
 
 
 %description
@@ -126,6 +156,24 @@ Header and library files for doing development with Network Security Services.
 #%patch10 -p0 -b .iquote
 %patch11 -p0 -b .allow_level1
 
+#fips
+%patch80 -p0 -b .fips-post
+%patch81 -p0 -b .fips
+%patch82 -p0 -b .rm-old-test
+%patch83 -p0 -b .lowhash-test
+%patch90 -p0 -b .addG
+%patch94 -p1 -b .fips-186-4
+%patch95 -p0 -b .ppc_no_init_support
+%patch97 -p0 -b .add_encrypt_derive
+%patch98 -p0 -b .allow_level1_init
+%patch99 -p0 -b .fips_user_slots
+%patch100 -p0 -b .block_sigchld
+%patch200 -p0 -b .fipstest
+%patch201 -p0 -b .fipstest-186-4
+%patch202 -p0 -b .1154764
+%patch203 -p0 -b .freebl-dyload
+%patch204 -p0 -b .limit_create_fips_check
+%patch12 -p0 -b .1154764extras
 
 %build
 
@@ -143,8 +191,8 @@ export FREEBL_NO_DEPEND
 FREEBL_LOWHASH=1
 export FREEBL_LOWHASH
 
-FREEBL_USE_PRELINK=1
-export FREEBL_USE_PRELINK
+#FREEBL_USE_PRELINK=1
+#export FREEBL_USE_PRELINK
 
 # Enable compiler optimizations and disable debugging code
 BUILD_OPT=1
@@ -176,7 +224,7 @@ export NSSUTIL_LIB_DIR=%{_libdir}
 NSS_USE_SYSTEM_SQLITE=1
 export NSS_USE_SYSTEM_SQLITE
 
-%ifarch x86_64 ppc64 ia64 s390x sparc64 aarch64
+%if %{__isa_bits} == 64
 USE_64=1
 export USE_64
 %endif
@@ -244,7 +292,7 @@ export FREEBL_NO_DEPEND
 BUILD_OPT=1
 export BUILD_OPT
 
-%ifarch x86_64 ppc64 ia64 s390x sparc64 aarch64
+%if %{__isa_bits} == 64
 USE_64=1
 export USE_64
 %endif
@@ -323,9 +371,17 @@ echo "test suite completed"
 %{__mkdir_p} $RPM_BUILD_ROOT/%{unsupported_tools_directory}
 %{__mkdir_p} $RPM_BUILD_ROOT/%{_libdir}/pkgconfig
 %{__mkdir_p} $RPM_BUILD_ROOT/%{saved_files_dir}
+%{__mkdir_p} $RPM_BUILD_ROOT/%{prelink_conf_dir}
+%{__mkdir_p} $RPM_BUILD_ROOT/%{dracut_modules_dir}
+%{__mkdir_p} $RPM_BUILD_ROOT/%{dracut_conf_dir}
+
+%{__install} -m 644 %{SOURCE4} $RPM_BUILD_ROOT/%{prelink_conf_dir}
+%{__install} -m 755 %{SOURCE5} $RPM_BUILD_ROOT/%{dracut_modules_dir}/module-setup.sh
+%{__install} -m 644 %{SOURCE6} $RPM_BUILD_ROOT/%{dracut_conf_dir}/50-nss-softokn.conf
+
 
 # Copy the binary libraries we want
-for file in libsoftokn3.so libnssdbm3.so libfreebl3.so
+for file in libsoftokn3.so libnssdbm3.so libfreebl3.so libfreeblpriv3.so
 do
   %{__install} -p -m 755 dist/*.OBJ/lib/$file $RPM_BUILD_ROOT/%{_libdir}
 done
@@ -380,11 +436,20 @@ done
 %{unsupported_tools_directory}/bltest
 %{unsupported_tools_directory}/fipstest
 %{unsupported_tools_directory}/shlibsign
+#shared
 
 %files freebl
 %defattr(-,root,root)
 %{_libdir}/libfreebl3.so
 %{_libdir}/libfreebl3.chk
+%{_libdir}/libfreeblpriv3.so
+%{_libdir}/libfreeblpriv3.chk
+#shared
+%dir %{prelink_conf_dir}
+%{prelink_conf_dir}/nss-softokn-prelink.conf
+%dir %{dracut_modules_dir}
+%{dracut_modules_dir}/module-setup.sh
+%{dracut_conf_dir}/50-nss-softokn.conf
 
 %files freebl-devel
 %defattr(-,root,root)
@@ -414,15 +479,89 @@ done
 %{_includedir}/nss3/shsign.h
 
 %changelog
-* Wed Nov 19 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-3
-- Resolves: Bug 1165525 - Upgrade to NSS 3.16.2.3 for Firefox 31.3
+* Mon Feb 02 2015 Tomáš Mráz <tmraz@redhat.com> - 3.16.2.3-9
+- add configuration file for dracut to add the nss-softokn module by default
 
-* Tue Sep 23 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-3
-- Resolves: Bug 1145433 - CVE-2014-1568
+* Thu Jan 29 2015 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-8
+- fix permissions on dracut install file.
+- Resolves: Bug 1169957 - curl unable to download url when url is https and environment is dracut
 
-* Wed Jul 30 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-1
+* Tue Jan 20 2015 Robert Relyea <rrelyea@redhat.com> - 3.16.2.3-7
+- Use RHEL-7 dracut semantics rather than RHEL-6
+- fix dependencies so nss-softokn pulls in nss-softokn-freebl
+- keep dummy libfreebl3.chk for dracut kernel.
+
+* Tue Jan 13 2015 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-6
+- Update fix for flaws reported by coverity scan  
+- Resolves: Bug 1154764 - Defects found in nss-softokn
+
+* Fri Jan 09 2015 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-5
+- Skip the fips checks if the action is newslot or delslot.
+- Resolves: Bug 1156406 - NSS fails to access sql:/etc/pki/nssdb in system FIPS mode
+
+* Wed Dec 10 2014 Robert Relyea <rrelyea@redhat.com> - 3.16.2.3-4
+- add libfreeblpriv3.so to dracut.
+
+* Tue Nov 18 2014 Robert Relyea <rrelyea@redhat.com> - 3.16.2.3-3
+- Resolves: Bug 1153602 - libfreebl3.so runs prelink during the initialization phase
+- Decouple libfreebl3.so from the actual library.
+- Blacklist the freebl libraries
+- Turn off calling prelink to unprelink the binary
+
+* Tue Nov 18 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-2
+- Remove temporary workaround for brew build problems now resolved
+- Resolves: Bug 1158161 - Upgrade to NSS 3.16.2.3 for Firefox 31.3
+
+* Thu Nov 13 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-13
+- Resolves: Bug 1158161 - Upgrade to NSS 3.16.2.3 for Firefox 31.3
+
+* Wed Nov 05 2014 Robert Relyea <rrelyea@redhat.com> 3.16.2-12
+- Add support for encrypt_derive.
+- Allow us to init database at level1 while already in FIPS mode.
+- Allow UserDBOpen'ed FIPS tokens to do all the mechanisms as well as
+  the main fips token.
+- Silence SIGCHLD when prelink is used.
+
+* Tue Oct 21 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-11
+- Fix the location of an upstream URL reference
+
+* Tue Oct 21 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-10
+- Resolves: Bug 1154232 - nss tools core dump on ppc64
+
+* Tue Oct 21 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-9
+- Resolves: Bug 1154764 - Defects found in nss-softokn-3.16.2-7.el7
+
+* Thu Oct 16 2014 Robert Relyea <rrelyea@redhat.com> 3.16.2-8
+- Conform RSA keygen to FIPS 186-4 tests
+
+* Fri Oct 10 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-7
+- Change RSA_PrivateKeyCheck to not require p > q
+- Resolves: Bug 1150645 - Importing an RSA private key fails if p < q
+
+* Sat Sep 27 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-6
+- Add lowhash to the softoken tests to run as done on rhel-6.6
+- Adapt suboptimal shell code in nss.spec fix from bug 108750
+- Resolves: Bug 1145434 - CVE-2014-1568
+
+* Sat Sep 27 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-5- 
+- Fix incorrect path in the %%check section
+- Add way to skip test suite execution during development work
+- Resolves: Bug 1145434 - CVE-2014-1568
+
+* Thu Sep 25 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-4
+- Resolves: Bug 1145434 - CVE-2014-1568
+
+* Mon Sep 22 2014 Robert Relyea <rrelyea@redhat.com> 3.16.2-3
+- Update for FIPS validation
+
+* Tue Aug 05 2014 Elio Maldonado <emaldona@redhat.com> 3.16.2-2
+- Generic 32/64 bit platform detection (fix ppc64le build)
+- Resolves: Bug 1125620 - nss-softokn fails to build on arch: ppc64le (build failure)
+- Fix contributed by Peter Robinson <pbrobinson@redhat.com>
+
+* Tue Jul 08 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-1
 - Update to nss-3.16.2
-- Resolves: Bug 1124659 - Rebase RHEL 7.1 to at least NSS-SOFTOKN 3.16.1 (FF 31)
+- Resolves: Bug 1103925 - Rebase RHEL 7.1 to at least NSS-SOFTOKN 3.16.1 (FF 31)
 
 * Fri Jan 24 2014 Daniel Mach <dmach@redhat.com> - 3.15.4-2
 - Mass rebuild 2014-01-24
