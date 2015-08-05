@@ -1,6 +1,6 @@
 %global nspr_version 4.10.6
 %global nss_name nss
-%global nss_util_version 3.16.2.3
+%global nss_util_version 3.19.1
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global saved_files_dir %{_libdir}/nss/saved
 %global prelink_conf_dir %{_sysconfdir}/prelink.conf.d/
@@ -31,7 +31,7 @@
 Summary:          Network Security Services Softoken Module
 Name:             nss-softokn
 Version:          3.16.2.3
-Release:          9%{?dist}
+Release:          12%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -80,6 +80,8 @@ Patch8:           softoken-minimal-test-dependencies.patch
 Patch10:           iquote.patch
 Patch11:           nss-softokn-allow-level1.patch
 Patch12:           additional-covscan-fixes.patch
+Patch13:           nss-softokn-3.16-tls12-mechanisms.patch
+Patch14:	   nss-softokn-3.16-sha384-key-derive.patch
 
 
 # FIPS update
@@ -99,7 +101,8 @@ Patch201:	nss-softokn-3.16-fipstest-186-4.patch
 Patch202:	nss-softokn-fix-error-handling.patch
 Patch203:	nss-softokn-3.16-freebl_dyload.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1113632
-Patch204:	limit-create-fipscheck.patch        
+Patch204:	limit-create-fipscheck.patch
+Patch205:	nss-softokn-3.16-tls12-mechanisms-fipstest.patch
 
 
 %description
@@ -173,7 +176,12 @@ Header and library files for doing development with Network Security Services.
 %patch202 -p0 -b .1154764
 %patch203 -p0 -b .freebl-dyload
 %patch204 -p0 -b .limit_create_fips_check
+%patch205 -p0 -b .1212106
 %patch12 -p0 -b .1154764extras
+pushd nss
+%patch13 -p1 -b .1212106
+popd
+%patch14 -p1 -b .sha384_key_derive
 
 %build
 
@@ -479,6 +487,17 @@ done
 %{_includedir}/nss3/shsign.h
 
 %changelog
+* Wed Jun 24 2015 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-12
+- Bump nss_util_version to 3.19.1
+
+* Fri May 29 2015 Robert Relyea <rrelyea@redhat.com> - 3.16.2.3-11
+- Make sure we have enough space for generating keyblocks for ciphers with HMAC_SHA384 (TLS).
+- Resolves: Bug 1216909 - Need to support SHA384 TLS cipher suites
+
+* Wed Apr 29 2015 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-10
+- Use the TLS 1.2 mechanisms for PKCS #11 added for V2.40
+- Resolves: Bug 1216909 - Need to support SHA384 TLS cipher suites
+
 * Mon Feb 02 2015 Tomáš Mráz <tmraz@redhat.com> - 3.16.2.3-9
 - add configuration file for dracut to add the nss-softokn module by default
 
