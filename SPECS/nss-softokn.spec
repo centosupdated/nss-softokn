@@ -1,4 +1,4 @@
-%global nspr_version 4.10.6
+%global nspr_version 4.10.8
 %global nss_name nss
 %global nss_util_version 3.19.1
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
@@ -31,7 +31,7 @@
 Summary:          Network Security Services Softoken Module
 Name:             nss-softokn
 Version:          3.16.2.3
-Release:          12%{?dist}
+Release:          13%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -82,6 +82,11 @@ Patch11:           nss-softokn-allow-level1.patch
 Patch12:           additional-covscan-fixes.patch
 Patch13:           nss-softokn-3.16-tls12-mechanisms.patch
 Patch14:	   nss-softokn-3.16-sha384-key-derive.patch
+
+# Patch related to CVE-2015-2730
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1125025
+# from https://hg.mozilla.org/projects/nss/rev/2c05e861ce07
+Patch102:           CheckForPeqQ-or-PnoteqQ-before-adding-P-and-Q.patch
 
 
 # FIPS update
@@ -182,6 +187,9 @@ pushd nss
 %patch13 -p1 -b .1212106
 popd
 %patch14 -p1 -b .sha384_key_derive
+pushd nss
+%patch102 -p1 -b .extra_check
+popd
 
 %build
 
@@ -487,6 +495,10 @@ done
 %{_includedir}/nss3/shsign.h
 
 %changelog
+* Fri Aug 07 2015 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-13
+- Pick up upstream freebl patch for CVE-2015-2730
+- Check for P == Q or P ==-Q before adding P and Q
+
 * Wed Jun 24 2015 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-12
 - Bump nss_util_version to 3.19.1
 
