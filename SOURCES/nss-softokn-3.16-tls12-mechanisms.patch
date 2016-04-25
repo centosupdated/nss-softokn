@@ -70,7 +70,7 @@ diff --git a/lib/softoken/pkcs11c.c b/lib/softoken/pkcs11c.c
 +	    break;
 +	}
 +	tls12_mac_params = (CK_TLS12_MAC_PARAMS *)pMechanism->pParameter;
-+	if (tls12_mac_params->prfHashMechanism == CKM_TLS_PRF) {
++	if (tls12_mac_params->prfMechanism == CKM_TLS_PRF) {
 +	    /* The TLS 1.0 and 1.1 PRF */
 +	    tlsPrfHash = HASH_AlgNULL;
 +	    if (tls12_mac_params->ulMacLength != 12) {
@@ -80,7 +80,7 @@ diff --git a/lib/softoken/pkcs11c.c b/lib/softoken/pkcs11c.c
 +	} else {
 +	    /* The hash function for the TLS 1.2 PRF */
 +	    tlsPrfHash =
-+		GetHashTypeFromMechanism(tls12_mac_params->prfHashMechanism);
++		GetHashTypeFromMechanism(tls12_mac_params->prfMechanism);
 +	    if (tlsPrfHash == HASH_AlgNULL ||
 +		tls12_mac_params->ulMacLength < 12) {
 +		crv = CKR_MECHANISM_PARAM_INVALID;
@@ -360,6 +360,18 @@ diff --git a/lib/softoken/pkcs11c.c b/lib/softoken/pkcs11c.c
 diff --git a/lib/softoken/pkcs11i.h b/lib/softoken/pkcs11i.h
 --- a/lib/softoken/pkcs11i.h
 +++ b/lib/softoken/pkcs11i.h
+@@ -25,6 +25,11 @@
+  * the expense of space.
+  */
+ 
++
++/* Was present in older nss-util, is missing in newer. Definition required to build. */
++#define CKM_TLS12_MAC                       0x000003E5
++
++
+ /* 
+  * The attribute allocation strategy is static allocation:
+  *   Attributes are pre-allocated as part of the session object and used from
 @@ -733,13 +733,14 @@ void sftk_MACConstantTime_DestroyContext
  /****************************************
   * implement TLS Pseudo Random Function (PRF)
