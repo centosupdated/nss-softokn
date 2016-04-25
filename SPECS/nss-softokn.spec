@@ -385,6 +385,7 @@ else
     fi
   fi
 %endif
+sleep 1
 fi
 echo "test suite completed"
 
@@ -508,6 +509,9 @@ done
 %{_includedir}/nss3/shsign.h
 
 %changelog
+* Mon Apr 25 2016 Johnny Hughes <johnny@centos.org> - 3.16.2.3-14.2
+-  added a sleep1 to solve an issue when rebuilding in mock for aarch64
+
 * Fri Apr 15 2016 Kai Engert <kaie@redhat.com> - 3.16.2.3-14.2
 - Adjust for a renamed variable in newer nss-util, require a compatible nss-util version.
 
