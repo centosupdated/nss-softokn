@@ -32,7 +32,7 @@
 Summary:          Network Security Services Softoken Module
 Name:             nss-softokn
 Version:          3.28.3
-Release:          6%{?dist}
+Release:          8%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -93,6 +93,7 @@ Patch104:          nss-softokn-ec-derive-pubkey-check.patch
 Patch105:	   nss-softokn-3.28-fix-fips-login.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1345089
 Patch106:	   nss-softokn-fix-drbg.patch
+Patch107:	   nss-softokn-fix-ecc-post.patch
 
 %description
 Network Security Services Softoken Cryptographic Module
@@ -100,6 +101,9 @@ Network Security Services Softoken Cryptographic Module
 %package freebl
 Summary:          Freebl library for the Network Security Services
 Group:            System Environment/Base
+# Needed because nss-softokn-freebl dlopen()'s nspr
+# https://bugzilla.redhat.com/show_bug.cgi?id=1477308
+Requires:         nspr >= %{nspr_version}
 Conflicts:        nss < 3.12.2.99.3-5
 Conflicts:        prelink < 0.4.3
 Conflicts:        filesystem < 3
@@ -159,6 +163,7 @@ popd
 pushd nss
 %patch106 -p1 -b .fix-drbg
 popd
+%patch107 -p1 -b .ecc_post
 
 %build
 
@@ -175,6 +180,9 @@ export FREEBL_NO_DEPEND
 # https://bugzilla.mozilla.org/show_bug.cgi?id=717906
 FREEBL_LOWHASH=1
 export FREEBL_LOWHASH
+
+NSS_FORCE_FIPS=1
+export NSS_FORCE_FIPS
 
 #FREEBL_USE_PRELINK=1
 #export FREEBL_USE_PRELINK
@@ -481,6 +489,13 @@ done
 %{_includedir}/nss3/shsign.h
 
 %changelog
+* Thu Aug  3 2017 Bob Relyea <rrelyea@redhat.com> - 3.28.3-8
+- fix fips post so that they actually run at startup
+
+* Wed Aug  2 2017 Daiki Ueno <dueno@redhat.com> - 3.28.3-7
+- let nss-softokn-freebl depend on recent version of nspr (rhbz#1477308),
+  patch by Kyle Walker
+
 * Fri May 26 2017 Daiki Ueno <dueno@redhat.com> - 3.28.3-6
 - restore nss-softokn-3.16-add_encrypt_derive.patch
 
