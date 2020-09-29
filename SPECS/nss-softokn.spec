@@ -1,8 +1,8 @@
-%global nspr_version 4.21.0
+%global nspr_version 4.25.0
 %global nss_name nss
-%global nss_util_version 3.44.0
-%global nss_util_build -3
-%global nss_softokn_version 3.44.0
+%global nss_util_version 3.53.1
+%global nss_util_build -1
+%global nss_softokn_version 3.53.1
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global saved_files_dir %{_libdir}/nss/saved
 %global prelink_conf_dir %{_sysconfdir}/prelink.conf.d/
@@ -40,7 +40,7 @@ rpm.define(string.format("nss_softokn_archive_version %s",
 Summary:          Network Security Services Softoken Module
 Name:             nss-softokn
 Version:          %{nss_softokn_version}
-Release:          8%{?dist}
+Release:          6%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -98,23 +98,33 @@ Patch102:          nss-softokn-tls-abi-fix.patch
 # https://bugzilla.mozilla.org/show_bug.cgi?id=1382736
 Patch104:         nss-softokn-fs-probe.patch
 
-# Not upstreamed: https://bugzilla.redhat.com/show_bug.cgi?id=1555108
-# included in nss-softkn-fips-update
-#Patch105:	   nss-softokn-aes-zeroize.patch
-
-# Upstream patch didn't make 3.44
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1546229
-Patch200:	   nss-softokn-ike-patch.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1546477
-Patch201:	   nss-softokn-fips-update.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1473806
-Patch202:	   nss-softokn-fix-public-key-from-priv.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1559906
-Patch203:	   nss-softokn-tls-cavs.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1586176
-Patch204:	   nss-3.44-encrypt-update.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1515342
-Patch205:	   nss-softokn-3.44-handle-malformed-ecdh.patch
+# Not upstreamed
+Patch206:	   nss-softokn-3.44-kbkdf-coverity.patch
+# This patch has a minor conflict with the upstream version:
+# off-by-one in sftk_ike1_appendix_b_prf is not fixed, gtests are not
+# upstreamed:
+Patch207:	   nss-softokn-3.44-missing-softokn-kdf.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1648822
+Patch208:	   nss-softokn-3.53.1-diffie_hellman_checks.patch
+# To revert the upstream change that causes erroneous SHA-2
+# calculation with older gcc:
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1613238
+Patch209:	   nss-softokn-sha2-ppc.patch
+# Local patch for compiling on AArch64 with older GCC
+Patch210:	   nss-softokn-aarch64.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1660304
+Patch211:          nss-3.53.1-cmac-kdf-selftests.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1631583
+patch215:          nss-3.53.1-constant-time-p384.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1631583
+patch216:          nss-3.53.1-constant-time-p521.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1636771
+patch217:          nss-3.53.1-chacha-len.patch
+patch218:          nss-3.53.1-chacha-multi.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1662738
+Patch219:          nss-softokn-glibc-skip-rng-self-tests.patch
+Patch220:	   nss-softokn-3.53.1-measure-fix.patch
+Patch221:	   nss-softokn-3.53.1-no-small-primes.patch
 
 %description
 Network Security Services Softoken Cryptographic Module
@@ -174,15 +184,21 @@ Header and library files for doing development with Network Security Services.
 pushd nss
 %patch97 -p1 -b .add_encrypt_derive
 %patch104 -p1 -b .fs-probe
-#%patch105 -p1 -b .aes-zeroize
-%patch200 -p1 -b .ike-mech
-%patch201 -p1 -b .fips-update
-%patch203 -p1 -b .tls-cavs
-%patch204 -p1 -b .encrypt-update
-%patch205 -p1 -b .handle-malformed-ecdh
+%patch206 -p1 -b .kbkdf-coverity
+%patch207 -p1 -b .missing-kdf
+%patch208 -p1 -b .dh-checks
+%patch209 -p1 -b .sha2-ppc
+%patch210 -p1 -b .aarch64
+%patch211 -p1 -b .cmac-kdf-self-tests
+%patch215 -p1 -b .ctp384
+%patch216 -p1 -b .ctp521
+%patch217 -p1 -b .chacha-len
+%patch218 -p1 -b .chacha-multi
+%patch219 -p1 -b .glibc-skip-rng-self-tests
 popd
-%patch202 -p1 -b .pub-priv-mech
 
+%patch220 -p1 -b .measure-fix
+%patch221 -p1 -b .no-small-primes
 %patch102 -p1 -b .tls-abi-fix
 
 %build
@@ -217,6 +233,12 @@ export BUILD_OPT
 
 # Generate symbolic info for debuggers
 XCFLAGS=$RPM_OPT_FLAGS
+
+# -std=c99 is the default since 3.48, which causes that some functions
+# (e.g., putenv) are not declared under older glibc (<= 2.19), without
+# explicitly set feature test macros:
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1590972
+XCFLAGS+=" -D_SVID_SOURCE"
 export XCFLAGS
 
 PKG_CONFIG_ALLOW_SYSTEM_LIBS=1
@@ -252,6 +274,9 @@ export NSS_BUILD_SOFTOKEN_ONLY=1
 
 export NSS_DISABLE_GTESTS=1
 
+# RHEL7 still has to run on power7 platforms
+export NSS_DISABLE_ALTIVEC=1
+
 # display processor information
 CPU_INFO=`cat /proc/cpuinfo`
 echo "############## CPU INFO ##################"
@@ -259,15 +284,14 @@ echo "${CPU_INFO}"
 echo "##########################################"
 
 # Compile softokn plus needed support
-%{__make} -C ./nss/coreconf
-%{__make} -C ./nss/lib/dbm
 
 # ldvector.c, pkcs11.c, and lginit.c include nss/lib/util/verref.h, 
 # which is private export, move it to where it can be found.
 %{__mkdir_p} ./dist/private/nss
 %{__mv} ./nss/lib/util/verref.h ./dist/private/nss/verref.h
 
-%{__make} -C ./nss
+%{__make} -C ./nss all
+%{__make} -C ./nss latest
 
 # Set up our package file
 # The nspr_version and nss_util_version globals used here
@@ -427,7 +451,7 @@ do
 done
 
 # Copy some freebl include files we also want
-for file in blapi.h alghmac.h
+for file in blapi.h alghmac.h cmac.h
 do
   %{__install} -p -m 644 dist/private/nss/$file $RPM_BUILD_ROOT/%{_includedir}/nss3
 done
@@ -485,6 +509,7 @@ done
 %{_includedir}/nss3/blapi.h
 %{_includedir}/nss3/blapit.h
 %{_includedir}/nss3/alghmac.h
+%{_includedir}/nss3/cmac.h
 %{_includedir}/nss3/lowkeyi.h
 %{_includedir}/nss3/lowkeyti.h
 
@@ -509,6 +534,32 @@ done
 %{_includedir}/nss3/shsign.h
 
 %changelog
+* Fri Sep 11 2020  Bob Relyea <rrelyea@redhat.com> - 3.53.1-6
+- turn of ALTIVEC instruction for powerpc because they require
+  power8 and we need to support power7 on RHEL7 still.
+- Fix typo in measure.
+- Make sure only 2048 and greater primes are used in FIPS mode
+  for dh.
+
+* Thu Sep  3 2020 Daiki Ueno <dueno@redhat.com> - 3.53.1-5
+- Fix the patch application in the previous change
+
+* Thu Sep  3 2020 Daiki Ueno <dueno@redhat.com> - 3.53.1-4
+- Fix glibc regression in the rebase; run RNG self-tests only if NSPR is linked
+
+* Thu Aug 27 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-3
+- include patches for CVE-2020-6829, CVE-2020-12400,
+  and CVE-2020-12401 from upstream (ECC constant time issues).
+- include patches for CVE-2020-12403 from upstream
+  (CHACHA issues).
+- include self-tests for kdfs and cmac.
+
+* Wed Jul 22 2020 Daiki Ueno <dueno@redhat.com> - 3.53.1-2
+- Install cmac.h required by blapi.h (#1764513)
+
+* Wed Jul 22 2020 Daiki Ueno <dueno@redhat.com> - 3.53.1-1
+- Rebase to NSS 3.53.1
+
 * Wed Dec 4 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-8
 - Fix segfault on empty or malformed ecdh keys (#1777712)
 
