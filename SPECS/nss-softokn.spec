@@ -1,8 +1,8 @@
-%global nspr_version 4.25.0
+%global nspr_version 4.30.0
 %global nss_name nss
-%global nss_util_version 3.53.1
+%global nss_util_version 3.67.0
 %global nss_util_build -1
-%global nss_softokn_version 3.53.1
+%global nss_softokn_version 3.67.0
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global saved_files_dir %{_libdir}/nss/saved
 %global prelink_conf_dir %{_sysconfdir}/prelink.conf.d/
@@ -40,7 +40,7 @@ rpm.define(string.format("nss_softokn_archive_version %s",
 Summary:          Network Security Services Softoken Module
 Name:             nss-softokn
 Version:          %{nss_softokn_version}
-Release:          6%{?dist}
+Release:          3%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -74,15 +74,14 @@ Source3:          nss-softokn-config.in
 Source4:	  nss-softokn-prelink.conf
 Source5:	  nss-softokn-dracut-module-setup.sh
 Source6:	  nss-softokn-dracut.conf
-Source7:	  nss-softokn-cavs-1.0.tar.gz
 
 # Select the tests to run based on the type of build
 # This patch uses the gcc-iquote dir option documented at
 # http://gcc.gnu.org/onlinedocs/gcc/Directory-Options.html#Directory-Options
 # to place the in-tree directories at the head of the list on list of directories
-# to be searched for for header files. This ensures a build even when system freebl 
+# to be searched for for header files. This ensures a build even when system freebl
 # headers are older. Such is the case when we are starting a major update.
-# NSSUTIL_INCLUDE_DIR, after all, contains both util and freebl headers. 
+# NSSUTIL_INCLUDE_DIR, after all, contains both util and freebl headers.
 # Once has been bootstapped the patch may be removed, but it doesn't hurt to keep it.
 Patch10:           iquote.patch
 
@@ -100,31 +99,14 @@ Patch104:         nss-softokn-fs-probe.patch
 
 # Not upstreamed
 Patch206:	   nss-softokn-3.44-kbkdf-coverity.patch
-# This patch has a minor conflict with the upstream version:
-# off-by-one in sftk_ike1_appendix_b_prf is not fixed, gtests are not
-# upstreamed:
-Patch207:	   nss-softokn-3.44-missing-softokn-kdf.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1648822
-Patch208:	   nss-softokn-3.53.1-diffie_hellman_checks.patch
-# To revert the upstream change that causes erroneous SHA-2
-# calculation with older gcc:
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1613238
-Patch209:	   nss-softokn-sha2-ppc.patch
-# Local patch for compiling on AArch64 with older GCC
-Patch210:	   nss-softokn-aarch64.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1660304
-Patch211:          nss-3.53.1-cmac-kdf-selftests.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1631583
-patch215:          nss-3.53.1-constant-time-p384.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1631583
-patch216:          nss-3.53.1-constant-time-p521.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1636771
-patch217:          nss-3.53.1-chacha-len.patch
-patch218:          nss-3.53.1-chacha-multi.patch
 # https://bugzilla.mozilla.org/show_bug.cgi?id=1662738
-Patch219:          nss-softokn-glibc-skip-rng-self-tests.patch
 Patch220:	   nss-softokn-3.53.1-measure-fix.patch
-Patch221:	   nss-softokn-3.53.1-no-small-primes.patch
+Patch221:	   nss-softokn-3.66-no-small-primes.patch
+Patch223:	   nss-softokn-3.66-fix-crypt-crash.patch
+Patch224:          nss-softokn-3.67-fix-private-key-mac.patch
+Patch225:          nss-softokn-3.67-fix-sdb-timeout.patch
+Patch226:          nss-softokn-3.67-fix-coverity-issues.patch
+
 
 %description
 Network Security Services Softoken Cryptographic Module
@@ -143,7 +125,7 @@ Conflicts:        filesystem < 3
 %description freebl
 NSS Softoken Cryptographic Module Freebl Library
 
-Install the nss-softokn-freebl package if you need the freebl 
+Install the nss-softokn-freebl package if you need the freebl
 library.
 
 %package freebl-devel
@@ -176,7 +158,7 @@ Header and library files for doing development with Network Security Services.
 
 
 %prep
-%setup -q -n %{name}-%{nss_softokn_archive_version} -a 7
+%setup -q -n %{name}-%{nss_softokn_archive_version}
 
 # activate if needed when doing a major update with new apis
 %patch10 -p0 -b .iquote
@@ -185,20 +167,14 @@ pushd nss
 %patch97 -p1 -b .add_encrypt_derive
 %patch104 -p1 -b .fs-probe
 %patch206 -p1 -b .kbkdf-coverity
-%patch207 -p1 -b .missing-kdf
-%patch208 -p1 -b .dh-checks
-%patch209 -p1 -b .sha2-ppc
-%patch210 -p1 -b .aarch64
-%patch211 -p1 -b .cmac-kdf-self-tests
-%patch215 -p1 -b .ctp384
-%patch216 -p1 -b .ctp521
-%patch217 -p1 -b .chacha-len
-%patch218 -p1 -b .chacha-multi
-%patch219 -p1 -b .glibc-skip-rng-self-tests
+%patch221 -p1 -b .no-small-primes
+%patch223 -p1 -b .fix-crypt-crash
+%patch224 -p1 -b .private-key-mac
+%patch225 -p1 -b .fix-sdb-timeout
+%patch226 -p1 -b .fix-coverity-issues
 popd
 
 %patch220 -p1 -b .measure-fix
-%patch221 -p1 -b .no-small-primes
 %patch102 -p1 -b .tls-abi-fix
 
 %build
@@ -285,7 +261,7 @@ echo "##########################################"
 
 # Compile softokn plus needed support
 
-# ldvector.c, pkcs11.c, and lginit.c include nss/lib/util/verref.h, 
+# ldvector.c, pkcs11.c, and lginit.c include nss/lib/util/verref.h,
 # which is private export, move it to where it can be found.
 %{__mkdir_p} ./dist/private/nss
 %{__mv} ./nss/lib/util/verref.h ./dist/private/nss/verref.h
@@ -295,7 +271,7 @@ echo "##########################################"
 
 # Set up our package file
 # The nspr_version and nss_util_version globals used here
-# must match the ones nss-softokn has for its Requires. 
+# must match the ones nss-softokn has for its Requires.
 %{__mkdir_p} ./dist/pkgconfig
 %{__cat} %{SOURCE2} | sed -e "s,%%libdir%%,%{_libdir},g" \
                           -e "s,%%prefix%%,%{_prefix},g" \
@@ -377,9 +353,9 @@ HOST=localhost DOMSUF=localdomain PORT=$MYRAND NSS_CYCLES=%{?nss_cycles} NSS_TES
 popd
 
 # Normally, the grep exit status is 0 if selected lines are found and 1 otherwise,
-# Grep exits with status greater than 1 if an error ocurred. 
-# If there are test failures we expect TEST_FAILURES > 0 and GREP_EXIT_STATUS = 0, 
-# With no test failures we expect TEST_FAILURES = 0 and GREP_EXIT_STATUS = 1, whereas 
+# Grep exits with status greater than 1 if an error ocurred.
+# If there are test failures we expect TEST_FAILURES > 0 and GREP_EXIT_STATUS = 0,
+# With no test failures we expect TEST_FAILURES = 0 and GREP_EXIT_STATUS = 1, whereas
 # GREP_EXIT_STATUS > 1 would indicate an error in grep such as failure to find the log file.
 killall $RANDSERV || :
 
@@ -534,8 +510,24 @@ done
 %{_includedir}/nss3/shsign.h
 
 %changelog
+* Wed Sep 8 2021  Bob Relyea <rrelyea@redhat.com> - 3.67.0-3
+- Include softoken specific patches required by the NSS 3.67
+  release including:
+-  sdb timeout fixes.
+-  coverity patch.
+-  fixing private key macing
+
+* Thu Jun 17 2021  Bob Relyea <rrelyea@redhat.com> - 3.67.0-2
+- Rebase to NSS 3.67
+
+* Tue Jun 15 2021  Bob Relyea <rrelyea@redhat.com> - 3.66.0-2
+- fix crash in freebl when called by libcrypt
+
+* Thu Jun 3 2021  Bob Relyea <rrelyea@redhat.com> - 3.66.0-1
+- Rebase to NSS 3.66
+
 * Fri Sep 11 2020  Bob Relyea <rrelyea@redhat.com> - 3.53.1-6
-- turn of ALTIVEC instruction for powerpc because they require
+- turn off ALTIVEC instruction for powerpc because they require
   power8 and we need to support power7 on RHEL7 still.
 - Fix typo in measure.
 - Make sure only 2048 and greater primes are used in FIPS mode
@@ -716,7 +708,7 @@ done
 - keep dummy libfreebl3.chk for dracut kernel.
 
 * Tue Jan 13 2015 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-6
-- Update fix for flaws reported by coverity scan  
+- Update fix for flaws reported by coverity scan
 - Resolves: Bug 1154764 - Defects found in nss-softokn
 
 * Fri Jan 09 2015 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-5
@@ -767,7 +759,7 @@ done
 - Adapt suboptimal shell code in nss.spec fix from bug 108750
 - Resolves: Bug 1145434 - CVE-2014-1568
 
-* Sat Sep 27 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-5- 
+* Sat Sep 27 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-5
 - Fix incorrect path in the %%check section
 - Add way to skip test suite execution during development work
 - Resolves: Bug 1145434 - CVE-2014-1568
@@ -1121,7 +1113,7 @@ done
 - Move libfreebl3.so and its .chk file to /lib{64} (rhbz#561544)
 
 * Mon Jan 18 2010 Elio Maldonado <emaldona@redhat.com> - 3.12.4-13
-- Fix in nss-softokn-spec.in 
+- Fix in nss-softokn-spec.in
 - Require nss-util >= 3.12.4
 
 * Thu Dec 03 2009 Elio Maldonado<emaldona@redhat.com> - 3.12.4-12
@@ -1190,7 +1182,7 @@ done
 - only have a single Requires: line in the .pc file
 
 * Tue Aug 25 2009 Dennis Gilmore <dennis@ausil.us> - 3.12.3.99.3-12
-- bump to unique rpm nvr 
+- bump to unique rpm nvr
 
 * Tue Aug 25 2009 Elio Maldonado<emaldona@redhat.com> - 3.12.3.99.3-10
 - Build after nss with subpackages and new nss-util
