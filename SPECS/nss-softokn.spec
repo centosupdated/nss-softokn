@@ -1,8 +1,8 @@
-%global nspr_version 4.30.0
+%global nspr_version 4.34.0
 %global nss_name nss
-%global nss_util_version 3.67.0
+%global nss_util_version 3.79.0
 %global nss_util_build -1
-%global nss_softokn_version 3.67.0
+%global nss_softokn_version 3.79.0
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global saved_files_dir %{_libdir}/nss/saved
 %global prelink_conf_dir %{_sysconfdir}/prelink.conf.d/
@@ -40,7 +40,7 @@ rpm.define(string.format("nss_softokn_archive_version %s",
 Summary:          Network Security Services Softoken Module
 Name:             nss-softokn
 Version:          %{nss_softokn_version}
-Release:          3%{?dist}
+Release:          4%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -93,20 +93,20 @@ Patch97:	   nss-softokn-3.16-add_encrypt_derive.patch
 
 Patch102:          nss-softokn-tls-abi-fix.patch
 
+# this patch won't likely be upstreamed
+Patch103:          nss-softokn-3.79-fix-freebl-crash.patch
+
 # To revert the upstream change in the default behavior in:
 # https://bugzilla.mozilla.org/show_bug.cgi?id=1382736
 Patch104:         nss-softokn-fs-probe.patch
 
-# Not upstreamed
-Patch206:	   nss-softokn-3.44-kbkdf-coverity.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1662738
-Patch220:	   nss-softokn-3.53.1-measure-fix.patch
-Patch221:	   nss-softokn-3.66-no-small-primes.patch
-Patch223:	   nss-softokn-3.66-fix-crypt-crash.patch
-Patch224:          nss-softokn-3.67-fix-private-key-mac.patch
-Patch225:          nss-softokn-3.67-fix-sdb-timeout.patch
-Patch226:          nss-softokn-3.67-fix-coverity-issues.patch
 
+Patch200:         nss-softokn-3.67-read-write-db-locks.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=2084334
+Patch201:         nss-softokn-3.79-dont-verify-default.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1774659
+Patch202:         nss-softokn-3.79-dbtool.patch
+Patch203:         nss-3.79-increase-pbe-cache.patch
 
 %description
 Network Security Services Softoken Cryptographic Module
@@ -165,16 +165,14 @@ Header and library files for doing development with Network Security Services.
 
 pushd nss
 %patch97 -p1 -b .add_encrypt_derive
+%patch103 -p1 -b .fix-freebl-crash
 %patch104 -p1 -b .fs-probe
-%patch206 -p1 -b .kbkdf-coverity
-%patch221 -p1 -b .no-small-primes
-%patch223 -p1 -b .fix-crypt-crash
-%patch224 -p1 -b .private-key-mac
-%patch225 -p1 -b .fix-sdb-timeout
-%patch226 -p1 -b .fix-coverity-issues
+%patch200 -p1 -b .read-write-db-locks
+%patch201 -p1 -b .dont-verify-default.patch
+%patch202 -p1 -b .dbtool
+%patch203 -p1 -b .increase-pbe-cache
 popd
 
-%patch220 -p1 -b .measure-fix
 %patch102 -p1 -b .tls-abi-fix
 
 %build
@@ -415,7 +413,7 @@ do
 done
 
 # Copy the binaries we ship as unsupported
-for file in bltest fipstest shlibsign
+for file in bltest dbtool fipstest shlibsign
 do
   %{__install} -p -m 755 dist/*.OBJ/bin/$file $RPM_BUILD_ROOT/%{unsupported_tools_directory}
 done
@@ -462,6 +460,7 @@ done
 %dir %{saved_files_dir}
 %dir %{unsupported_tools_directory}
 %{unsupported_tools_directory}/bltest
+%{unsupported_tools_directory}/dbtool
 %{unsupported_tools_directory}/fipstest
 %{unsupported_tools_directory}/shlibsign
 #shared
@@ -510,6 +509,21 @@ done
 %{_includedir}/nss3/shsign.h
 
 %changelog
+* Fri Jun 17 2022  Bob Relyea <rrelyea@redhat.com> - 3.79.0-4
+- increase the cache for the pbe
+
+* Tue Jun 14 2022  Bob Relyea <rrelyea@redhat.com> - 3.79.0-3
+- fix test regression: freebl crash when nss-util not loaded
+
+* Fri Jun 10 2022  Bob Relyea <rrelyea@redhat.com> - 3.79.0-2
+- include dbtool
+
+* Fri Jun 3 2022  Bob Relyea <rrelyea@redhat.com> - 3.79.0-1
+- Rebase to NSS 3.79.
+- add reader/writer lock on encrypted attribute access
+- skip attribute verification on attributes with default values
+- don't export trust objects if they are default trust objects from dbm
+
 * Wed Sep 8 2021  Bob Relyea <rrelyea@redhat.com> - 3.67.0-3
 - Include softoken specific patches required by the NSS 3.67
   release including:
