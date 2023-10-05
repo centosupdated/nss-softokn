@@ -1,8 +1,8 @@
-%global nspr_version 4.34.0
+%global nspr_version 4.35.0
 %global nss_name nss
-%global nss_util_version 3.79.0
+%global nss_util_version 3.90.0
 %global nss_util_build -1
-%global nss_softokn_version 3.79.0
+%global nss_softokn_version 3.90.0
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global saved_files_dir %{_libdir}/nss/saved
 %global prelink_conf_dir %{_sysconfdir}/prelink.conf.d/
@@ -40,7 +40,7 @@ rpm.define(string.format("nss_softokn_archive_version %s",
 Summary:          Network Security Services Softoken Module
 Name:             nss-softokn
 Version:          %{nss_softokn_version}
-Release:          4%{?dist}
+Release:          6%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -74,6 +74,7 @@ Source3:          nss-softokn-config.in
 Source4:	  nss-softokn-prelink.conf
 Source5:	  nss-softokn-dracut-module-setup.sh
 Source6:	  nss-softokn-dracut.conf
+Source30:         fips_algorithms.h
 
 # Select the tests to run based on the type of build
 # This patch uses the gcc-iquote dir option documented at
@@ -93,20 +94,21 @@ Patch97:	   nss-softokn-3.16-add_encrypt_derive.patch
 
 Patch102:          nss-softokn-tls-abi-fix.patch
 
-# this patch won't likely be upstreamed
-Patch103:          nss-softokn-3.79-fix-freebl-crash.patch
-
 # To revert the upstream change in the default behavior in:
 # https://bugzilla.mozilla.org/show_bug.cgi?id=1382736
 Patch104:         nss-softokn-fs-probe.patch
 
 
 Patch200:         nss-softokn-3.67-read-write-db-locks.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=2084334
-Patch201:         nss-softokn-3.79-dont-verify-default.patch
 # https://bugzilla.mozilla.org/show_bug.cgi?id=1774659
 Patch202:         nss-softokn-3.79-dbtool.patch
-Patch203:         nss-3.79-increase-pbe-cache.patch
+Patch260:         nss-softokn-3.79-fips.patch
+Patch261:         nss-3.79-fips-review.patches
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1836781
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1836925
+Patch262:         nss-3.90-DisablingASM.patch
+Patch270:	  nss-softokn-3.90-fix-lowhashtest-dependency.patch
+Patch272:	  nss-3.90-pbkdf2-indicator.patch
 
 %description
 Network Security Services Softoken Cryptographic Module
@@ -161,24 +163,31 @@ Header and library files for doing development with Network Security Services.
 %setup -q -n %{name}-%{nss_softokn_archive_version}
 
 # activate if needed when doing a major update with new apis
-%patch10 -p0 -b .iquote
+%patch -P10 -p0 -b .iquote
 
 pushd nss
-%patch97 -p1 -b .add_encrypt_derive
-%patch103 -p1 -b .fix-freebl-crash
-%patch104 -p1 -b .fs-probe
-%patch200 -p1 -b .read-write-db-locks
-%patch201 -p1 -b .dont-verify-default.patch
-%patch202 -p1 -b .dbtool
-%patch203 -p1 -b .increase-pbe-cache
+%patch -P97 -p1 -b .add_encrypt_derive
+%patch -P104 -p1 -b .fs-probe
+%patch -P200 -p1 -b .read-write-db-locks
+%patch -P202 -p1 -b .dbtool
+%patch -P260 -p1 -b .fips
+%patch -P261 -p1 -b .fips-review
+%patch -P262 -p1 -b .disable-asm
+%patch -P270 -p1 -b .fix-lowhashtest-dependency
+%patch -P272 -p1 -b .pbkdf2-indicator
 popd
 
-%patch102 -p1 -b .tls-abi-fix
+%patch -P102 -p1 -b .tls-abi-fix
+
+# copy the fips_algorithms.h for this release
+# this file is release specific and matches what
+# each vendors claim in their own FIPS certification
+cp %{SOURCE30} nss/lib/softoken/
 
 %build
 
 # partial RELRO support as a security enhancement
-LDFLAGS+=-Wl,-z,relro
+LDFLAGS+=" -Wl,-z,relro"
 export LDFLAGS
 
 FREEBL_NO_DEPEND=1
@@ -193,6 +202,13 @@ export FREEBL_LOWHASH
 
 NSS_FORCE_FIPS=1
 export NSS_FORCE_FIPS
+export NSS_FIPS_VERSION="%{name}\ %{version}-%{srpmhash}"
+eval $(sed -n 's/^\(\(NAME\|VERSION_ID\)=.*\)/OS_\1/p' /etc/os-release | sed -e 's/ /\\ /g')
+export FIPS_MODULE_OS="$OS_NAME\ ${OS_VERSION_ID%%.*}"
+export NSS_FIPS_MODULE_ID="${FIPS_MODULE_OS}\ ${NSS_FIPS_VERSION}"
+export NSS_FIPS_140_3=1
+export NSS_ENABLE_FIPS_INDICATORS=1
+
 
 #FREEBL_USE_PRELINK=1
 #export FREEBL_USE_PRELINK
@@ -509,6 +525,15 @@ done
 %{_includedir}/nss3/shsign.h
 
 %changelog
+* Tue Aug 15 2023  Bob Relyea <rrelyea@redhat.com> - 3.90.0-6
+- Fix double free issue when using dsa check files
+
+* Tue Aug 15 2023  Bob Relyea <rrelyea@redhat.com> - 3.90.0-5
+- Fix pbkdf indicators
+
+* Tue Jun 20 2023  Bob Relyea <rrelyea@redhat.com> - 3.90.0-1
+- Rebase to NSS 3.90.
+
 * Fri Jun 17 2022  Bob Relyea <rrelyea@redhat.com> - 3.79.0-4
 - increase the cache for the pbe
 

@@ -1,12 +1,7 @@
-diff --git a/lib/softoken/lgglue.c b/lib/softoken/lgglue.c
---- a/lib/softoken/lgglue.c
-+++ b/lib/softoken/lgglue.c
-@@ -179,23 +179,23 @@ sftkdb_encrypt_stub(PLArenaPool *arena, 
-     }
- 
-     /* if we aren't the key handle, try the other handle */
-     if (handle->type != SFTK_KEYDB_TYPE) {
-         handle = handle->peerDB;
+diff -up ./lib/softoken/lgglue.c.read-write-db-locks ./lib/softoken/lgglue.c
+--- ./lib/softoken/lgglue.c.read-write-db-locks	2023-06-04 10:42:53.000000000 +0200
++++ ./lib/softoken/lgglue.c	2023-06-21 10:59:44.940835332 +0200
+@@ -184,13 +184,13 @@ sftkdb_encrypt_stub(PLArenaPool *arena,
      }
  
      /* not a key handle */
@@ -23,17 +18,7 @@ diff --git a/lib/softoken/lgglue.c b/lib/softoken/lgglue.c
          /* PORT_SetError */
          return SECFailure;
      }
-     key = handle->newKey ? handle->newKey : &handle->passwordKey;
-     if (sftk_isLegacyIterationCountAllowed()) {
-         if (handle->newKey) {
-             iterationCount = handle->newDefaultIterationCount;
-         } else {
-@@ -203,17 +203,17 @@ sftkdb_encrypt_stub(PLArenaPool *arena, 
-         }
-     } else {
-         iterationCount = 1;
-     }
- 
+@@ -208,7 +208,7 @@ sftkdb_encrypt_stub(PLArenaPool *arena,
      rv = sftkdb_EncryptAttribute(arena, handle, sdb, key, iterationCount,
                                   CK_INVALID_HANDLE, CKT_INVALID_TYPE,
                                   plainText, cipherText);
@@ -42,17 +27,7 @@ diff --git a/lib/softoken/lgglue.c b/lib/softoken/lgglue.c
  
      return rv;
  }
- 
- /*
-  * stub files for legacy db's to be able to encrypt and decrypt
-  * various keys and attributes.
-  */
-@@ -230,31 +230,31 @@ sftkdb_decrypt_stub(SDB *sdb, SECItem *c
- 
-     /* if we aren't the key handle, try the other handle */
-     oldKey = handle->oldKey;
-     if (handle->type != SFTK_KEYDB_TYPE) {
-         handle = handle->peerDB;
+@@ -235,13 +235,13 @@ sftkdb_decrypt_stub(SDB *sdb, SECItem *c
      }
  
      /* not a key handle */
@@ -69,7 +44,7 @@ diff --git a/lib/softoken/lgglue.c b/lib/softoken/lgglue.c
          /* PORT_SetError */
          return SECFailure;
      }
-     rv = sftkdb_DecryptAttribute(NULL, oldKey ? oldKey : &handle->passwordKey,
+@@ -249,7 +249,7 @@ sftkdb_decrypt_stub(SDB *sdb, SECItem *c
                                   CK_INVALID_HANDLE,
                                   CKT_INVALID_TYPE,
                                   cipherText, plainText);
@@ -78,20 +53,10 @@ diff --git a/lib/softoken/lgglue.c b/lib/softoken/lgglue.c
  
      return rv;
  }
- 
- static const char *LEGACY_LIB_NAME =
-     SHLIB_PREFIX "nssdbm" SHLIB_VERSION "." SHLIB_SUFFIX;
- /*
-  * 2 bools to tell us if we've check the legacy library successfully or
-diff --git a/lib/softoken/sftkdb.c b/lib/softoken/sftkdb.c
---- a/lib/softoken/sftkdb.c
-+++ b/lib/softoken/sftkdb.c
-@@ -376,29 +376,29 @@ sftkdb_fixupTemplateOut(CK_ATTRIBUTE *te
-             /* This code depends on the fact that the cipherText is bigger
-              * than the plain text */
-             SECItem cipherText;
-             SECItem *plainText;
-             SECStatus rv;
+diff -up ./lib/softoken/sftkdb.c.read-write-db-locks ./lib/softoken/sftkdb.c
+--- ./lib/softoken/sftkdb.c.read-write-db-locks	2023-06-04 10:42:53.000000000 +0200
++++ ./lib/softoken/sftkdb.c	2023-06-21 12:54:41.007208477 +0200
+@@ -413,9 +413,9 @@ sftkdb_fixupTemplateOut(CK_ATTRIBUTE *te
  
              cipherText.data = ntemplate[i].pValue;
              cipherText.len = ntemplate[i].ulValueLen;
@@ -103,9 +68,7 @@ diff --git a/lib/softoken/sftkdb.c b/lib/softoken/sftkdb.c
                  template[i].ulValueLen = -1;
                  crv = CKR_USER_NOT_LOGGED_IN;
                  continue;
-             }
-             rv = sftkdb_DecryptAttribute(handle,
-                                          &handle->passwordKey,
+@@ -425,7 +425,7 @@ sftkdb_fixupTemplateOut(CK_ATTRIBUTE *te
                                           objectID,
                                           ntemplate[i].type,
                                           &cipherText, &plainText);
@@ -114,17 +77,7 @@ diff --git a/lib/softoken/sftkdb.c b/lib/softoken/sftkdb.c
              if (rv != SECSuccess) {
                  PORT_Memset(template[i].pValue, 0, template[i].ulValueLen);
                  template[i].ulValueLen = -1;
-                 crv = CKR_GENERAL_ERROR;
-                 continue;
-             }
-             PORT_Assert(template[i].ulValueLen >= plainText->len);
-             if (template[i].ulValueLen < plainText->len) {
-@@ -441,30 +441,30 @@ sftkdb_fixupTemplateOut(CK_ATTRIBUTE *te
- 
-             plainText.data = ntemplate[i].pValue;
-             plainText.len = ntemplate[i].ulValueLen;
- 
-             /*
+@@ -478,12 +478,12 @@ sftkdb_fixupTemplateOut(CK_ATTRIBUTE *te
               * we do a second check holding the lock just in case the user
               * loggout while we were trying to get the signature.
               */
@@ -139,7 +92,7 @@ diff --git a/lib/softoken/sftkdb.c b/lib/softoken/sftkdb.c
                  continue;
              }
  
-             rv = sftkdb_VerifyAttribute(keyHandle,
+@@ -491,7 +491,7 @@ sftkdb_fixupTemplateOut(CK_ATTRIBUTE *te
                                          &keyHandle->passwordKey,
                                          objectID, ntemplate[i].type,
                                          &plainText, &signText);
@@ -148,17 +101,7 @@ diff --git a/lib/softoken/sftkdb.c b/lib/softoken/sftkdb.c
              if (rv != SECSuccess) {
                  PORT_Memset(template[i].pValue, 0, template[i].ulValueLen);
                  template[i].ulValueLen = -1;
-                 crv = CKR_SIGNATURE_INVALID; /* better error code? */
-             }
-             /* This Attribute is fine */
-         }
-     }
-@@ -553,28 +553,28 @@ sftk_signTemplate(PLArenaPool *arena, SF
-     for (i = 0; i < count; i++) {
-         if (sftkdb_isAuthenticatedAttribute(template[i].type)) {
-             SECStatus rv;
-             SECItem *signText;
-             SECItem plainText;
+@@ -590,9 +590,9 @@ sftk_signTemplate(PLArenaPool *arena, SF
  
              plainText.data = template[i].pValue;
              plainText.len = template[i].ulValueLen;
@@ -170,8 +113,7 @@ diff --git a/lib/softoken/sftkdb.c b/lib/softoken/sftkdb.c
                  crv = CKR_USER_NOT_LOGGED_IN;
                  goto loser;
              }
-             rv = sftkdb_SignAttribute(arena, keyHandle, keyTarget,
-                                       &keyHandle->passwordKey,
+@@ -601,7 +601,7 @@ sftk_signTemplate(PLArenaPool *arena, SF
                                        keyHandle->defaultIterationCount,
                                        objectID, template[i].type,
                                        &plainText, &signText);
@@ -180,17 +122,7 @@ diff --git a/lib/softoken/sftkdb.c b/lib/softoken/sftkdb.c
              if (rv != SECSuccess) {
                  crv = CKR_GENERAL_ERROR; /* better error code here? */
                  goto loser;
-             }
-             crv = sftkdb_PutAttributeSignature(handle, keyTarget, objectID,
-                                                template[i].type, signText);
-             if (crv != CKR_OK) {
-                 goto loser;
-@@ -733,29 +733,29 @@ sftk_ExtractTemplate(PLArenaPool *arena,
-             if (doEnc && sftkdb_isPrivateAttribute(tp->type)) {
-                 /* we have a private attribute */
-                 SECItem *cipherText;
-                 SECItem plainText;
-                 SECStatus rv;
+@@ -770,9 +770,9 @@ sftk_ExtractTemplate(PLArenaPool *arena,
  
                  plainText.data = tp->pValue;
                  plainText.len = tp->ulValueLen;
@@ -202,9 +134,7 @@ diff --git a/lib/softoken/sftkdb.c b/lib/softoken/sftkdb.c
                      *crv = CKR_USER_NOT_LOGGED_IN;
                      break;
                  }
-                 rv = sftkdb_EncryptAttribute(arena, handle, db,
-                                              &handle->passwordKey,
-                                              handle->defaultIterationCount,
+@@ -782,7 +782,7 @@ sftk_ExtractTemplate(PLArenaPool *arena,
                                               objectID,
                                               tp->type,
                                               &plainText, &cipherText);
@@ -213,38 +143,28 @@ diff --git a/lib/softoken/sftkdb.c b/lib/softoken/sftkdb.c
                  if (rv == SECSuccess) {
                      tp->pValue = cipherText->data;
                      tp->ulValueLen = cipherText->len;
-                 } else {
-                     *crv = CKR_GENERAL_ERROR; /* better error code here? */
-                     break;
-                 }
-                 PORT_Memset(plainText.data, 0, plainText.len);
-@@ -1604,18 +1604,18 @@ sftkdb_CloseDB(SFTKDBHandle *handle)
-         if (handle->db->sdb_SetForkState) {
-             (*handle->db->sdb_SetForkState)(parentForkedAfterC_Initialize);
+@@ -1638,15 +1638,15 @@ sftkdb_CloseDB(SFTKDBHandle *handle)
          }
          (*handle->db->sdb_Close)(handle->db);
+     }
+-    if (handle->passwordLock) {
+-        PZ_Lock(handle->passwordLock);
++    if (sftkdb_passwordLockIsInited(handle)) {
++        sftkdb_passwordWriterLock(handle);
      }
      if (handle->passwordKey.data) {
          SECITEM_ZfreeItem(&handle->passwordKey, PR_FALSE);
      }
 -    if (handle->passwordLock) {
+-        PZ_Unlock(handle->passwordLock);
 -        SKIP_AFTER_FORK(PZ_DestroyLock(handle->passwordLock));
 +    if (sftkdb_passwordLockIsInited(handle)) {
++        sftkdb_passwordWriterUnlock(handle);
 +        SKIP_AFTER_FORK(sftkdb_passwordLockDestroy(handle));
      }
      if (handle->updatePasswordKey) {
          SECITEM_ZfreeItem(handle->updatePasswordKey, PR_TRUE);
-     }
-     if (handle->updateID) {
-         PORT_Free(handle->updateID);
-     }
-     PORT_Free(handle);
-@@ -2665,18 +2665,20 @@ sftk_NewDBHandle(SDB *sdb, int type, PRB
-     handle->oldKey = NULL;
-     handle->updatePasswordKey = NULL;
-     handle->updateID = NULL;
-     handle->type = type;
-     handle->usesLegacyStorage = legacy;
+@@ -2704,8 +2704,10 @@ sftk_NewDBHandle(SDB *sdb, int type, PRB
      handle->passwordKey.data = NULL;
      handle->passwordKey.len = 0;
      handle->passwordLock = NULL;
@@ -256,18 +176,10 @@ diff --git a/lib/softoken/sftkdb.c b/lib/softoken/sftkdb.c
      }
      sdb->app_private = handle;
      return handle;
- }
- 
- /*
-  * reset the key database to it's uninitialized state. This call
-  * will clear all the key entried.
-diff --git a/lib/softoken/sftkdbti.h b/lib/softoken/sftkdbti.h
---- a/lib/softoken/sftkdbti.h
-+++ b/lib/softoken/sftkdbti.h
-@@ -1,29 +1,35 @@
- /* This Source Code Form is subject to the terms of the Mozilla Public
-  * License, v. 2.0. If a copy of the MPL was not distributed with this
-  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+diff -up ./lib/softoken/sftkdbti.h.read-write-db-locks ./lib/softoken/sftkdbti.h
+--- ./lib/softoken/sftkdbti.h.read-write-db-locks	2023-06-04 10:42:53.000000000 +0200
++++ ./lib/softoken/sftkdbti.h	2023-06-21 10:59:44.940835332 +0200
+@@ -4,6 +4,7 @@
  
  #ifndef SFTKDBTI_H
  #define SFTKDBTI_H 1
@@ -275,15 +187,7 @@ diff --git a/lib/softoken/sftkdbti.h b/lib/softoken/sftkdbti.h
  
  /*
   * private defines
-  */
- struct SFTKDBHandleStr {
-     SDB *db;
-     PRInt32 ref;
-     CK_OBJECT_HANDLE type;
-     SECItem passwordKey;
-     int defaultIterationCount;
-     SECItem *newKey;
-     int newDefaultIterationCount;
+@@ -19,6 +20,11 @@ struct SFTKDBHandleStr {
      SECItem *oldKey;
      SECItem *updatePasswordKey;
      PZLock *passwordLock;
@@ -295,17 +199,7 @@ diff --git a/lib/softoken/sftkdbti.h b/lib/softoken/sftkdbti.h
      SFTKDBHandle *peerDB;
      SDB *update;
      char *updateID;
-     PRBool updateDBIsInit;
-     PRBool usesLegacyStorage;
- };
- 
- #define SFTK_KEYDB_TYPE 0x40000000
-@@ -74,9 +80,18 @@ CK_RV sftkdb_GetAttributeSignature(SFTKD
-                                    CK_OBJECT_HANDLE objectID,
-                                    CK_ATTRIBUTE_TYPE type,
-                                    SECItem *signText);
- CK_RV
- sftkdb_DestroyAttributeSignature(SFTKDBHandle *handle, SDB *db,
+@@ -79,4 +85,13 @@ sftkdb_DestroyAttributeSignature(SFTKDBH
                                   CK_OBJECT_HANDLE objectID,
                                   CK_ATTRIBUTE_TYPE type);
  
@@ -319,15 +213,10 @@ diff --git a/lib/softoken/sftkdbti.h b/lib/softoken/sftkdbti.h
 +void sftkdb_passwordWriterUnlock(SFTKDBHandle *keydb);
 +
  #endif
-diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
---- a/lib/softoken/sftkpwd.c
-+++ b/lib/softoken/sftkpwd.c
-@@ -627,44 +627,164 @@ sftkdb_SignAttribute(PLArenaPool *arena,
- loser:
-     PORT_Memset(signData, 0, sizeof signData);
-     if (param) {
-         nsspkcs5_DestroyPBEParameter(param);
-     }
+diff -up ./lib/softoken/sftkpwd.c.read-write-db-locks ./lib/softoken/sftkpwd.c
+--- ./lib/softoken/sftkpwd.c.read-write-db-locks	2023-06-04 10:42:53.000000000 +0200
++++ ./lib/softoken/sftkpwd.c	2023-06-21 10:59:44.940835332 +0200
+@@ -632,6 +632,126 @@ loser:
      return rv;
  }
  
@@ -454,13 +343,7 @@ diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
  /*
   * safely swith the passed in key for the one caches in the keydb handle
   *
-  * A key attached to the handle tells us the the token is logged in.
-  * We can used the key attached to the handle in sftkdb_EncryptAttribute
-  *  and sftkdb_DecryptAttribute calls.
-  */
- static void
- sftkdb_switchKeys(SFTKDBHandle *keydb, SECItem *passKey, int iterationCount)
- {
+@@ -645,13 +765,13 @@ sftkdb_switchKeys(SFTKDBHandle *keydb, S
      unsigned char *data;
      int len;
  
@@ -476,7 +359,7 @@ diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
      data = keydb->passwordKey.data;
      len = keydb->passwordKey.len;
      keydb->passwordKey.data = passKey->data;
-     keydb->passwordKey.len = passKey->len;
+@@ -659,7 +779,7 @@ sftkdb_switchKeys(SFTKDBHandle *keydb, S
      keydb->defaultIterationCount = iterationCount;
      passKey->data = data;
      passKey->len = len;
@@ -485,17 +368,7 @@ diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
  }
  
  /*
-  * returns true if we are in a middle of a merge style update.
-  */
- PRBool
- sftkdb_InUpdateMerge(SFTKDBHandle *keydb)
- {
-@@ -700,21 +820,21 @@ sftkdb_GetUpdatePasswordKey(SFTKDBHandle
-         handle = handle->peerDB;
-     }
- 
-     /* don't have one */
-     if (!handle) {
+@@ -705,11 +825,11 @@ sftkdb_GetUpdatePasswordKey(SFTKDBHandle
          return NULL;
      }
  
@@ -509,17 +382,7 @@ diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
  
      return key;
  }
- 
- /*
-  * free the update password key from a handle.
-  */
- void
-@@ -727,22 +847,22 @@ sftkdb_FreeUpdatePasswordKey(SFTKDBHandl
-         return;
-     }
- 
-     /* if we're a cert db, we don't have one */
-     if (handle->type == SFTK_CERTDB_TYPE) {
+@@ -732,12 +852,12 @@ sftkdb_FreeUpdatePasswordKey(SFTKDBHandl
          return;
      }
  
@@ -534,17 +397,7 @@ diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
  
      if (key) {
          SECITEM_ZfreeItem(key, PR_TRUE);
-     }
- 
-     return;
- }
- 
-@@ -999,25 +1119,25 @@ sftkdb_finishPasswordCheck(SFTKDBHandle 
-          *         the user. Clear our sessions out to simulate a token
-          *         removal. C_GetTokenInfo will change the token description
-          *         and the token will still appear to be logged out.
-          *   2) If we already have the source DB  password, this password is
-          *         for the target database. We can now move forward with the
+@@ -1004,7 +1124,7 @@ sftkdb_finishPasswordCheck(SFTKDBHandle
           *         update, as we now have both required passwords.
           *
           */
@@ -553,7 +406,7 @@ diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
          if (sftkdb_NeedUpdateDBPassword(keydb)) {
              /* Squirrel this special key away.
               * This has the side effect of turning sftkdb_NeedLegacyPW off,
-              * as well as changing which database is returned from
+@@ -1012,7 +1132,7 @@ sftkdb_finishPasswordCheck(SFTKDBHandle
               * SFTK_GET_PW_DB (thus effecting both sftkdb_CheckPassword()
               * and sftkdb_HasPasswordSet()) */
              keydb->updatePasswordKey = SECITEM_DupItem(key);
@@ -562,17 +415,7 @@ diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
              if (keydb->updatePasswordKey == NULL) {
                  /* PORT_Error set by SECITEM_DupItem */
                  rv = SECFailure;
-                 goto done;
-             }
- 
-             /* Simulate a token removal -- we need to do this any
-              * any case at this point so the token name is correct. */
-@@ -1072,17 +1192,17 @@ sftkdb_finishPasswordCheck(SFTKDBHandle 
-                 goto done;
-             } else {
-                 /* there is no password, just fall through to update.
-                  * update will write the source DB's password record
-                  * into the target DB just like it would in a non-merge
+@@ -1077,7 +1197,7 @@ sftkdb_finishPasswordCheck(SFTKDBHandle
                   * update case. */
              }
          } else {
@@ -581,8 +424,3 @@ diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
          }
          /* load the keys, so the keydb can parse it's key set */
          sftkdb_switchKeys(keydb, key, iterationCount);
- 
-         /* we need to update, do it now */
-         if (((keydb->db->sdb_flags & SDB_RDONLY) == 0) && keydb->update) {
-             /* update the peer certdb if it exists */
-             if (keydb->peerDB) {
